@@ -70,6 +70,10 @@ def test_build_ydl_opts_supports_optional_cookies(monkeypatch: pytest.MonkeyPatc
     env_opts = extractor._build_ydl_opts()
     assert env_opts["cookiefile"] == "env_cookies.txt"
 
+    blocked_opts = extractor._build_ydl_opts(cookies_file="a.txt", cookies_from_browser="firefox", allow_cookies=False)
+    assert "cookiefile" not in blocked_opts
+    assert "cookiesfrombrowser" not in blocked_opts
+
 
 def test_build_format_selector() -> None:
     assert extractor.build_format_selector("best", audio_only=True, has_ffmpeg=False) == "bestaudio/best"
@@ -181,3 +185,7 @@ def test_download_media_returns_saved_file(tmp_path: Path, monkeypatch: pytest.M
     result = extractor.download_media("aqz-KE-bpKQ", output_dir=tmp_path)
     assert result.file_name == target_file.name
     assert result.size_bytes == 8
+
+    with pytest.raises(extractor.ExtractorError, match="exceeds"):
+        extractor.download_media("aqz-KE-bpKQ", output_dir=tmp_path, max_filesize_bytes=4)
+    assert not target_file.exists()

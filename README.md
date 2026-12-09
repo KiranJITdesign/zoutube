@@ -31,13 +31,25 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe run.py download aqz-KE-bpKQ --audio
 ```
 
-## Run Local Web App
+## Run Local Web App (Public-Safe by Default)
 
 ```powershell
+# Runs via Waitress in Public Safe Mode (cookies disabled, rate limits & auto-cleanup enabled)
 .\.venv\Scripts\python.exe run.py serve --port 8000
+
+# Optional: enable local single-user cookie management on localhost only
+.\.venv\Scripts\python.exe run.py serve --port 8000 --local-cookies
 ```
 
 Open `http://127.0.0.1:8000` in your browser to search YouTube, inspect stream URLs, play extracted streams directly, or download video/MP3 files.
+
+### Public Mode Defaults (Environment Variables)
+- `ZOUTUBE_PUBLIC_MODE=1` (disables cookie uploads and `cookies_from_browser`, isolates cache, adds security headers, and serves downloads only via expiring tokens)
+- `ZOUTUBE_MAX_CONCURRENT_DOWNLOADS=2`
+- `ZOUTUBE_MAX_FILESIZE_MB=250`
+- `ZOUTUBE_MAX_STORAGE_MB=1024`
+- `ZOUTUBE_MAX_DURATION_SECONDS=1800`
+- `ZOUTUBE_FILE_TTL_SECONDS=900`
 
 ## Optional Cookies (If YouTube Requests Bot Verification)
 

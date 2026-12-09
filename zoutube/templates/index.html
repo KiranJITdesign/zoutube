@@ -223,7 +223,7 @@
     <form class="controls" id="searchForm">
       <input type="text" id="queryInput" placeholder="Search YouTube or paste video URL / 11-char ID..." required />
       <button type="submit" id="goBtn">Search / Extract</button>
-      <button type="button" class="secondary" id="toggleCookiesBtn">Cookies: none</button>
+      <button type="button" class="secondary" id="toggleCookiesBtn" style="display:none;">Cookies: none</button>
     </form>
   </header>
 
@@ -335,7 +335,12 @@
     let activeTab = "muxed";
 
     function updateCookieBadge(cookiesInfo) {
-      if (!cookiesInfo) return;
+      if (!cookiesInfo || cookiesInfo.public_mode) {
+        toggleCookiesBtn.style.display = "none";
+        cookiesPanel.style.display = "none";
+        return;
+      }
+      toggleCookiesBtn.style.display = "inline-block";
       if (cookiesInfo.mode === "file") {
         toggleCookiesBtn.textContent = "Cookies: cookies.txt";
         browserSelect.value = "";
@@ -559,7 +564,8 @@
         dlOutput.replaceChildren();
         const link = document.createElement("a");
         link.href = data.download_url;
-        link.textContent = `Save ${data.file_name} (${formatBytes(data.size_bytes)})`;
+        const ttlMin = data.expires_in_seconds ? ` • link expires in ${Math.round(data.expires_in_seconds / 60)}m` : "";
+        link.textContent = `Save ${data.file_name} (${formatBytes(data.size_bytes)}${ttlMin})`;
         dlOutput.appendChild(link);
         setStatus(`Saved ${data.file_name} locally.`);
       } catch (err) {
@@ -655,7 +661,8 @@
       .then((r) => r.json())
       .then((info) => {
         const js = (info.js_runtimes || []).join(",") || "none";
-        capBadge.textContent = `yt-dlp ${info.yt_dlp_version} • JS:${js} • ffmpeg:${info.ffmpeg_available ? "yes" : "no"} • No API Key`;
+        const modeText = info.public_mode ? "Public Safe Mode" : "Local Mode";
+        capBadge.textContent = `yt-dlp ${info.yt_dlp_version} • JS:${js} • ffmpeg:${info.ffmpeg_available ? "yes" : "no"} • ${modeText}`;
         updateCookieBadge(info.cookies);
       })
       .catch(() => {});

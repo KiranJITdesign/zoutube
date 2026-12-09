@@ -221,6 +221,7 @@ def _build_ydl_opts(
     extra: dict[str, Any] | None = None,
     cookies_file: str | None = None,
     cookies_from_browser: str | None = None,
+    allow_cookies: bool = True,
 ) -> dict[str, Any]:
     """Construct shared YoutubeDL options across all extractor operations."""
     opts: dict[str, Any] = {
@@ -236,15 +237,18 @@ def _build_ydl_opts(
     if ffmpeg_path:
         opts["ffmpeg_location"] = ffmpeg_path
 
-    resolved_cookie_file = cookies_file or os.environ.get("ZOUTUBE_COOKIES")
-    if resolved_cookie_file:
-        opts["cookiefile"] = resolved_cookie_file
+    if allow_cookies:
+        resolved_cookie_file = cookies_file or os.environ.get("ZOUTUBE_COOKIES")
+        if resolved_cookie_file:
+            opts["cookiefile"] = resolved_cookie_file
 
-    resolved_browser = validate_cookie_browser(
-        cookies_from_browser if cookies_from_browser is not None else os.environ.get("ZOUTUBE_COOKIES_FROM_BROWSER")
-    )
-    if resolved_browser:
-        opts["cookiesfrombrowser"] = (resolved_browser,)
+        resolved_browser = validate_cookie_browser(
+            cookies_from_browser
+            if cookies_from_browser is not None
+            else os.environ.get("ZOUTUBE_COOKIES_FROM_BROWSER")
+        )
+        if resolved_browser:
+            opts["cookiesfrombrowser"] = (resolved_browser,)
 
     if extra:
         opts.update(extra)
@@ -335,7 +339,7 @@ def search_videos(query: str, limit: int = 10) -> list[SearchResult]:
         raise ExtractorError("Search query cannot be empty.")
     bounded_limit = max(1, min(int(limit), 25))
 
-    opts = _build_ydl_opts({"extract_flat": "in_playlist"})
+    opts = _build_ydl_opts({"extract_flat": "in_playlist"}, allow_cookies=False)
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             raw = ydl.extract_info(f"ytsearch{bounded_limit}:{cleaned}", download=False)
@@ -370,12 +374,14 @@ def extract_video(
     target: str,
     cookies_file: str | None = None,
     cookies_from_browser: str | None = None,
+    allow_cookies: bool = True,
 ) -> VideoMetadata:
     """Extract video metadata and direct video/audio stream URLs."""
     normalized_url = normalize_video_target(target)
     opts = _build_ydl_opts(
         cookies_file=cookies_file,
         cookies_from_browser=cookies_from_browser,
+        allow_cookies=allow_cookies,
     )
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
@@ -449,6 +455,8 @@ def download_media(
     quality: str = "best",
     cookies_file: str | None = None,
     cookies_from_browser: str | None = None,
+    allow_cookies: bool = True,
+    max_filesize_bytes: int | None = None,
 ) -> DownloadResult:
     """Download video or extract audio locally via yt-dlp without an API key."""
     normalized_url = normalize_video_target(target)
@@ -461,6 +469,9 @@ def download_media(
         "format": build_format_selector(quality=quality, audio_only=audio_only, has_ffmpeg=has_ffmpeg),
         "restrictfilenames": True,
     }
+    if max_filesize_bytes is not None and max_filesize_bytes > 0:
+        extra_opts["max_filesize"] = int(max_filesize_bytes)
+
     if audio_only and has_ffmpeg:
         extra_opts["postprocessors"] = [
             {
@@ -476,6 +487,7 @@ def download_media(
         extra_opts,
         cookies_file=cookies_file,
         cookies_from_browser=cookies_from_browser,
+        allow_cookies=allow_cookies,
     )
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
@@ -485,6 +497,9 @@ def download_media(
         raise ExtractorError(f"Download failed: {strip_ansi(str(exc))}") from exc
 
     size_bytes = resolved_path.stat().st_size if resolved_path.exists() else None
+    if max_filesize_bytes is not None and size_bytes is not None and size_bytes > max_filesize_bytes:
+        resolved_path.unlink(missing_ok=True)
+        raise ExtractorError(f"Downloaded file exceeds {max_filesize_bytes // (1024 * 1024)} MB limit.")
     return DownloadResult(
         video_id=str((info or {}).get("id") or ""),
         title=str((info or {}).get("title") or resolved_path.stem),

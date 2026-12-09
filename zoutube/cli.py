@@ -103,10 +103,15 @@ def build_parser() -> argparse.ArgumentParser:
     dl_p.add_argument("--json", action="store_true", help="Print JSON output.")
     _add_cookie_args(dl_p)
 
-    serve_p = subparsers.add_parser("serve", help="Run the local Zoutube web app UI.")
+    serve_p = subparsers.add_parser("serve", help="Run the Zoutube web app UI (public-safe by default).")
     serve_p.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
     serve_p.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
     serve_p.add_argument("--out", default="downloads", help="Download destination folder.")
+    serve_p.add_argument(
+        "--local-cookies",
+        action="store_true",
+        help="Disable public-mode restrictions and allow local cookie management (localhost only).",
+    )
     serve_p.add_argument("--no-browser", action="store_true", help="Do not open browser automatically.")
 
     subparsers.add_parser("doctor", help="Show yt-dlp, JS runtime, and ffmpeg readiness.")
@@ -210,12 +215,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "serve":
             from zoutube.web import create_app
 
-            app = create_app(download_dir=Path(args.out))
+            public_mode = not args.local_cookies
+            app = create_app(download_dir=Path(args.out), public_mode=public_mode)
             url = f"http://{args.host}:{args.port}"
-            print(f"Zoutube running at {url} (no Google API key required; powered by yt-dlp)")
+            mode_label = "Public Safe Mode" if public_mode else "Local Cookies Mode"
+            print(f"Zoutube running at {url} ({mode_label}; no Google API key required)")
             if not args.no_browser:
                 threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-            app.run(host=args.host, port=args.port, debug=False)
+            try:
+                import waitress  # type: ignore[import-not-found]
+
+                waitress.serve(app, host=args.host, port=args.port, threads=8)
+            except ImportError:
+                app.run(host=args.host, port=args.port, debug=False)
             return 0
 
     except ExtractorError as exc:
