@@ -50,6 +50,16 @@ $env:ZOUTUBE_COOKIES_FROM_BROWSER = "chrome"
 .\.venv\Scripts\python.exe run.py serve --port 8000
 ```
 
+
+## language used
+'''
+C++20 (.cpp, .h) with Qt 6 (src/, tests/)
+
+JavaScript (.js, .mjs) for injected WebEngine page scripts (src/web/scripts/) and helper scripts (scripts/cdp-eval.mjs)
+
+CMake (CMakeLists.txt, cmake/*.cmake), Bash (scripts/*.sh), Python (scripts/screenshots.py), YAML (snap/snapcraft.yaml, .github/workflows/*.yml), and Markdown (README.md, DOCS/).
+'''
+
 ## Run Tests
 
 ```powershell
