@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zoutube — API-Key-Free YouTube Extractor</title>
+  <style>
+    :root {
+      --bg: #0d1016;
+      --surface: #151a23;
+      --surface-2: #1d2431;
+      --border: #2a3344;
+      --text: #eef2f8;
+      --muted: #9aa7bd;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --ok: #22c55e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(13, 16, 22, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .controls {
+      display: flex;
+      flex: 1;
+      max-width: 760px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input[type="text"], select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"] { flex: 1; min-width: 220px; }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover { background: #263042; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 20px;
+    }
+    .status {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+      display: none;
+    }
+    .status.visible { display: block; }
+    .status.error { border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+    video {
+      width: 100%;
+      max-height: 480px;
+      border-radius: 10px;
+      background: #000;
+    }
+    .meta-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 12px 0 4px;
+    }
+    .meta-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tab.active { background: var(--accent); border-color: var(--accent); }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    code { font-family: var(--mono); font-size: 12px; }
+    .results-list {
+      display: grid;
+      gap: 10px;
+      max-height: 760px;
+      overflow-y: auto;
+    }
+    .result-card {
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+    }
+    .result-card:hover { border-color: var(--accent); }
+    .thumb {
+      width: 128px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #000;
+    }
+    .result-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .result-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .empty-hint {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    a { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Zoutube</span>
+      <span class="badge" id="capBadge">yt-dlp • No API Key</span>
+    </div>
+    <form class="controls" id="searchForm">
+      <input type="text" id="queryInput" placeholder="Search YouTube or paste video URL / 11-char ID..." required />
+      <button type="submit" id="goBtn">Search / Extract</button>
+      <button type="button" class="secondary" id="toggleCookiesBtn">Cookies: none</button>
+    </form>
+  </header>
+
+  <main>
+    <section class="panel" id="cookiesPanel" style="display:none;">
+      <h2>Session Cookies (Optional — for YouTube Bot Verification)</h2>
+      <p class="meta-sub">
+        If YouTube flags your IP with <em>"Sign in to confirm you're not a bot"</em>, sign in at
+        <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">youtube.com</a>
+        in your own browser, then select your browser or upload an exported Netscape <code>cookies.txt</code> file below.
+      </p>
+      <div class="action-bar">
+        <select id="browserSelect" aria-label="Browser for yt-dlp cookies">
+          <option value="">No browser cookies</option>
+          <option value="firefox">Firefox</option>
+          <option value="chrome">Chrome</option>
+          <option value="edge">Edge</option>
+          <option value="brave">Brave</option>
+          <option value="opera">Opera</option>
+          <option value="vivaldi">Vivaldi</option>
+        </select>
+        <button type="button" id="applyBrowserBtn">Use Browser</button>
+        <input type="file" id="cookiesFileInput" accept=".txt" />
+        <button type="button" class="secondary" id="uploadCookiesBtn">Upload cookies.txt</button>
+        <button type="button" class="secondary" id="clearCookiesBtn">Clear</button>
+      </div>
+    </section>
+
+    <div class="status" id="statusBar"></div>
+
+    <div class="workspace">
+      <section class="panel">
+        <video id="player" controls playsinline></video>
+        <div class="meta-title" id="videoTitle">Search or paste a YouTube URL to extract streams</div>
+        <div class="meta-sub" id="videoMeta">Powered locally by yt-dlp without Google API keys or login.</div>
+
+        <div class="action-bar" id="actionBar" style="display:none;">
+          <select id="qualitySelect">
+            <option value="best">Best quality</option>
+            <option value="1080p">Up to 1080p</option>
+            <option value="720p">Up to 720p</option>
+            <option value="480p">Up to 480p</option>
+            <option value="360p">Up to 360p</option>
+          </select>
+          <button type="button" id="dlVideoBtn">Download Video</button>
+          <button type="button" class="secondary" id="dlAudioBtn">Download MP3</button>
+          <span id="dlOutput"></span>
+        </div>
+
+        <div class="tabs">
+          <button type="button" class="secondary tab active" data-kind="muxed">Muxed (Video+Audio)</button>
+          <button type="button" class="secondary tab" data-kind="video">Video Only</button>
+          <button type="button" class="secondary tab" data-kind="audio">Audio Only</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Ext</th>
+                <th>Resolution</th>
+                <th>Codecs</th>
+                <th>Bitrate</th>
+                <th>Size</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="streamsBody">
+              <tr><td colspan="7" class="empty-hint">No video extracted yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <h2>Search Results</h2>
+        <div class="results-list" id="resultsList">
+          <div class="empty-hint">Enter a search query (e.g. <code>big buck bunny</code>) to fetch YouTube results via <code>yt-dlp</code>.</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const statusBar = document.getElementById("statusBar");
+    const searchForm = document.getElementById("searchForm");
+    const queryInput = document.getElementById("queryInput");
+    const toggleCookiesBtn = document.getElementById("toggleCookiesBtn");
+    const cookiesPanel = document.getElementById("cookiesPanel");
+    const browserSelect = document.getElementById("browserSelect");
+    const applyBrowserBtn = document.getElementById("applyBrowserBtn");
+    const cookiesFileInput = document.getElementById("cookiesFileInput");
+    const uploadCookiesBtn = document.getElementById("uploadCookiesBtn");
+    const clearCookiesBtn = document.getElementById("clearCookiesBtn");
+    const resultsList = document.getElementById("resultsList");
+    const player = document.getElementById("player");
+    const videoTitle = document.getElementById("videoTitle");
+    const videoMeta = document.getElementById("videoMeta");
+    const actionBar = document.getElementById("actionBar");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const dlVideoBtn = document.getElementById("dlVideoBtn");
+    const dlAudioBtn = document.getElementById("dlAudioBtn");
+    const dlOutput = document.getElementById("dlOutput");
+    const streamsBody = document.getElementById("streamsBody");
+    const capBadge = document.getElementById("capBadge");
+
+    let currentVideo = null;
+    let activeTab = "muxed";
+
+    function updateCookieBadge(cookiesInfo) {
+      if (!cookiesInfo) return;
+      if (cookiesInfo.mode === "file") {
+        toggleCookiesBtn.textContent = "Cookies: cookies.txt";
+        browserSelect.value = "";
+      } else if (cookiesInfo.mode === "browser") {
+        toggleCookiesBtn.textContent = `Cookies: ${cookiesInfo.browser}`;
+        browserSelect.value = cookiesInfo.browser || "";
+      } else {
+        toggleCookiesBtn.textContent = "Cookies: none";
+        browserSelect.value = "";
+      }
+    }
+
+    function setStatus(message, isError = false) {
+      if (!message) {
+        statusBar.className = "status";
+        statusBar.textContent = "";
+        return;
+      }
+      statusBar.textContent = message;
+      statusBar.className = isError ? "status visible error" : "status visible";
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "-";
+      const units = ["B", "KB", "MB", "GB"];
+      let val = bytes;
+      let idx = 0;
+      while (val >= 1024 && idx < units.length - 1) {
+        val /= 1024;
+        idx++;
+      }
+      return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+    }
+
+    function looksLikeTarget(input) {
+      const s = input.trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return true;
+      return /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(s);
+    }
+
+    function renderResults(items) {
+      resultsList.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-hint";
+        empty.textContent = "No results found.";
+        resultsList.appendChild(empty);
+        return;
+      }
+      for (const item of items) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "result-card";
+        card.addEventListener("click", () => loadVideo(item.url || item.video_id));
+
+        const img = document.createElement("img");
+        img.className = "thumb";
+        img.alt = item.title;
+        if (item.thumbnail) img.src = item.thumbnail;
+
+        const body = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "result-title";
+        title.textContent = item.title;
+
+        const meta = document.createElement("div");
+        meta.className = "result-meta";
+        meta.textContent = `${item.channel} • ${item.duration_text}`;
+
+        body.append(title, meta);
+        card.append(img, body);
+        resultsList.appendChild(card);
+      }
+    }
+
+    function renderStreams() {
+      streamsBody.replaceChildren();
+      if (!currentVideo) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.className = "empty-hint";
+        td.textContent = "No video extracted yet.";
+        tr.appendChild(td);
+        streamsBody.appendChild(tr);
+        return;
+      }
+
+      const map = {
+        muxed: currentVideo.muxed_streams || [],
+        video: currentVideo.video_streams || [],
+        audio: currentVideo.audio_streams || [],
+      };
+      const list = map[activeTab] || [];
+      if (!list.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.className = "empty-hint";
+        td.textContent = "No streams in this category.";
+        tr.appendChild(td);
+        streamsBody.appendChild(tr);
+        return;
+      }
+
+      for (const fmt of list) {
+        const tr = document.createElement("tr");
+
+        const tdId = document.createElement("td");
+        const codeId = document.createElement("code");
+        codeId.textContent = fmt.format_id;
+        tdId.appendChild(codeId);
+
+        const tdExt = document.createElement("td");
+        tdExt.textContent = fmt.ext;
+
+        const tdRes = document.createElement("td");
+        tdRes.textContent = fmt.resolution;
+
+        const tdCodec = document.createElement("td");
+        tdCodec.textContent = `${fmt.vcodec} / ${fmt.acodec}`;
+
+        const tdRate = document.createElement("td");
+        tdRate.textContent = fmt.tbr_kbps ? `${Math.round(fmt.tbr_kbps)} kbps` : "-";
+
+        const tdSize = document.createElement("td");
+        tdSize.textContent = formatBytes(fmt.filesize_bytes);
+
+        const tdActions = document.createElement("td");
+        if (fmt.kind !== "video_only") {
+          const playBtn = document.createElement("button");
+          playBtn.type = "button";
+          playBtn.className = "secondary";
+          playBtn.textContent = "Play";
+          playBtn.style.marginRight = "6px";
+          playBtn.addEventListener("click", () => {
+            player.src = `/api/proxy?target=${encodeURIComponent(currentVideo.video_id)}&format_id=${encodeURIComponent(fmt.format_id)}`;
+            player.play().catch(() => {});
+          });
+          tdActions.appendChild(playBtn);
+        }
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "secondary";
+        copyBtn.textContent = "Copy URL";
+        copyBtn.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(fmt.url);
+          setStatus(`Copied direct stream URL for format ${fmt.format_id}.`);
+        });
+        tdActions.appendChild(copyBtn);
+
+        tr.append(tdId, tdExt, tdRes, tdCodec, tdRate, tdSize, tdActions);
+        streamsBody.appendChild(tr);
+      }
+    }
+
+    async function loadVideo(target) {
+      setStatus(`Extracting streams for ${target} via yt-dlp...`);
+      dlOutput.textContent = "";
+      try {
+        const res = await fetch(`/api/video?target=${encodeURIComponent(target)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          if (data.needs_cookies) {
+            cookiesPanel.style.display = "block";
+          }
+          throw new Error(data.error || "Extraction failed");
+        }
+        currentVideo = data;
+        videoTitle.textContent = data.title;
+        videoMeta.textContent = `${data.channel} • ${data.duration_text} • ID: ${data.video_id}`;
+        actionBar.style.display = "flex";
+
+        const defaultStream = (data.muxed_streams || [])[0] || (data.audio_streams || [])[0];
+        if (defaultStream) {
+          player.src = `/api/proxy?target=${encodeURIComponent(data.video_id)}&format_id=${encodeURIComponent(defaultStream.format_id)}`;
+        }
+        renderStreams();
+        setStatus(`Extracted ${data.muxed_streams.length} muxed, ${data.video_streams.length} video-only, and ${data.audio_streams.length} audio-only streams.`);
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    }
+
+    async function search(query) {
+      setStatus(`Searching YouTube for "${query}" via yt-dlp (no API key)...`);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=12`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Search failed");
+        renderResults(data.results || []);
+        setStatus(`Found ${(data.results || []).length} videos.`);
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    }
+
+    async function triggerDownload(audioOnly) {
+      if (!currentVideo) return;
+      dlVideoBtn.disabled = true;
+      dlAudioBtn.disabled = true;
+      dlOutput.textContent = audioOnly ? "Extracting MP3..." : "Downloading...";
+      try {
+        const res = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target: currentVideo.webpage_url || currentVideo.video_id,
+            audio_only: audioOnly,
+            quality: qualitySelect.value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (data.needs_cookies) {
+            cookiesPanel.style.display = "block";
+          }
+          throw new Error(data.error || "Download failed");
+        }
+        dlOutput.replaceChildren();
+        const link = document.createElement("a");
+        link.href = data.download_url;
+        link.textContent = `Save ${data.file_name} (${formatBytes(data.size_bytes)})`;
+        dlOutput.appendChild(link);
+        setStatus(`Saved ${data.file_name} locally.`);
+      } catch (err) {
+        dlOutput.textContent = "";
+        setStatus(err.message, true);
+      } finally {
+        dlVideoBtn.disabled = false;
+        dlAudioBtn.disabled = false;
+      }
+    }
+
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = queryInput.value.trim();
+      if (!val) return;
+      if (looksLikeTarget(val)) {
+        loadVideo(val);
+      } else {
+        search(val);
+      }
+    });
+
+    for (const tabBtn of document.querySelectorAll(".tab")) {
+      tabBtn.addEventListener("click", () => {
+        activeTab = tabBtn.dataset.kind;
+        for (const other of document.querySelectorAll(".tab")) {
+          other.classList.toggle("active", other === tabBtn);
+        }
+        renderStreams();
+      });
+    }
+
+    dlVideoBtn.addEventListener("click", () => triggerDownload(false));
+    dlAudioBtn.addEventListener("click", () => triggerDownload(true));
+
+    toggleCookiesBtn.addEventListener("click", () => {
+      cookiesPanel.style.display = cookiesPanel.style.display === "none" ? "block" : "none";
+    });
+
+    applyBrowserBtn.addEventListener("click", async () => {
+      try {
+        const res = await fetch("/api/cookies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ browser: browserSelect.value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to update browser cookies");
+        updateCookieBadge(data);
+        setStatus(data.mode === "browser" ? `Using ${data.browser} session cookies.` : "Cleared session cookies.");
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    uploadCookiesBtn.addEventListener("click", async () => {
+      const file = cookiesFileInput.files && cookiesFileInput.files[0];
+      if (!file) {
+        setStatus("Choose a cookies.txt file first.", true);
+        return;
+      }
+      const formData = new FormData();
+      formData.append("cookies_file", file);
+      try {
+        const res = await fetch("/api/cookies", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to upload cookies.txt");
+        updateCookieBadge(data);
+        setStatus("Loaded uploaded cookies.txt for yt-dlp requests.");
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    clearCookiesBtn.addEventListener("click", async () => {
+      try {
+        const res = await fetch("/api/cookies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clear: true }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to clear cookies");
+        cookiesFileInput.value = "";
+        updateCookieBadge(data);
+        setStatus("Cleared session cookies.");
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((info) => {
+        const js = (info.js_runtimes || []).join(",") || "none";
+        capBadge.textContent = `yt-dlp ${info.yt_dlp_version} • JS:${js} • ffmpeg:${info.ffmpeg_available ? "yes" : "no"} • No API Key`;
+        updateCookieBadge(info.cookies);
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
