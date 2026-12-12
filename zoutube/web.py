@@ -13,6 +13,7 @@ from typing import Any
 
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory, stream_with_context
 import requests
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from zoutube.extractor import (
     SUPPORTED_COOKIE_BROWSERS,
@@ -50,6 +51,7 @@ class SecurityPolicy:
     proxy_rate_limit: tuple[int, float] = (60, 60.0)
     download_rate_limit: tuple[int, float] = (5, 60.0)
     trust_proxy_headers: bool = True
+    trust_proxy_hops: int = 0
 
     @classmethod
     def from_env(cls, public_mode: bool | None = None) -> "SecurityPolicy":
@@ -65,6 +67,7 @@ class SecurityPolicy:
         max_dur = int(os.environ.get("ZOUTUBE_MAX_DURATION_SECONDS", "1800"))
         max_conc = max(1, int(os.environ.get("ZOUTUBE_MAX_CONCURRENT_DOWNLOADS", "2")))
         ttl = float(os.environ.get("ZOUTUBE_FILE_TTL_SECONDS", "900"))
+        proxy_hops = max(0, int(os.environ.get("ZOUTUBE_TRUST_PROXY_HOPS", "0")))
         return cls(
             public_mode=resolved_public,
             max_concurrent_downloads=max_conc,
@@ -72,6 +75,7 @@ class SecurityPolicy:
             max_storage_bytes=max(1, max_storage_mb) * 1024 * 1024,
             max_duration_seconds=max(0, max_dur),
             file_ttl_seconds=max(10.0, ttl),
+            trust_proxy_hops=proxy_hops,
         )
 
 
@@ -309,8 +313,10 @@ def _is_bot_check_error(exc: Exception) -> bool:
     return "not a bot" in msg or "--cookies" in msg
 
 
-def _resolve_client_ip(trust_proxy_headers: bool) -> str:
+def _resolve_client_ip(trust_proxy_headers: bool, trust_proxy_hops: int) -> str:
     remote = (request.remote_addr or "127.0.0.1").strip()
+    if trust_proxy_hops > 0:
+        return remote
     if trust_proxy_headers and remote in _LOOPBACK_ADDRS:
         cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
         if cf_ip:
@@ -330,6 +336,13 @@ def create_app(
     """Create and configure the Zoutube Flask application."""
     active_policy = policy or SecurityPolicy.from_env(public_mode=public_mode)
     app = Flask(__name__, template_folder="templates")
+    if active_policy.trust_proxy_hops > 0:
+        app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+            app.wsgi_app,
+            x_for=active_policy.trust_proxy_hops,
+            x_proto=active_policy.trust_proxy_hops,
+            x_host=active_policy.trust_proxy_hops,
+        )
     resolved_downloads = Path(download_dir).resolve()
     resolved_downloads.mkdir(parents=True, exist_ok=True)
     resolved_state = Path(state_dir).resolve() if state_dir else (resolved_downloads.parent / ".zoutube_state")
@@ -348,7 +361,7 @@ def create_app(
     registry.cleanup()
 
     def _enforce_rate_limit(bucket: str, limit_cfg: tuple[int, float]) -> tuple[Response, int] | None:
-        client_ip = _resolve_client_ip(active_policy.trust_proxy_headers)
+        client_ip = _resolve_client_ip(active_policy.trust_proxy_headers, active_policy.trust_proxy_hops)
         allowed, retry_after = limiter.check(bucket, client_ip, limit_cfg[0], limit_cfg[1])
         if allowed:
             return None

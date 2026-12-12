@@ -237,6 +237,30 @@ def test_public_mode_rate_limits_and_cf_ip(tmp_path: Path, monkeypatch: pytest.M
     ).status_code == 429
 
 
+def test_render_proxy_hops_rate_limits_by_forwarded_ip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(web, "search_videos", lambda q, limit=12: [])
+    policy = web.SecurityPolicy(public_mode=True, search_rate_limit=(1, 60.0), trust_proxy_hops=1)
+    app = web.create_app(download_dir=tmp_path / "dl", state_dir=tmp_path / "state", policy=policy)
+    client = app.test_client()
+
+    assert client.get(
+        "/api/search?q=a",
+        environ_base={"REMOTE_ADDR": "10.0.0.5"},
+        headers={"X-Forwarded-For": "198.51.100.40"},
+    ).status_code == 200
+    assert client.get(
+        "/api/search?q=b",
+        environ_base={"REMOTE_ADDR": "10.0.0.5"},
+        headers={"X-Forwarded-For": "198.51.100.40"},
+    ).status_code == 429
+    # Different visitor IP behind Render's proxy gets its own bucket
+    assert client.get(
+        "/api/search?q=c",
+        environ_base={"REMOTE_ADDR": "10.0.0.5"},
+        headers={"X-Forwarded-For": "198.51.100.41"},
+    ).status_code == 200
+
+
 def test_public_mode_duration_concurrency_and_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     dl_dir = tmp_path / "dl"
     dl_dir.mkdir()

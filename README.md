@@ -45,11 +45,18 @@ Open `http://127.0.0.1:8000` in your browser to search YouTube, inspect stream U
 
 ### Public Mode Defaults (Environment Variables)
 - `ZOUTUBE_PUBLIC_MODE=1` (disables cookie uploads and `cookies_from_browser`, isolates cache, adds security headers, and serves downloads only via expiring tokens)
+- `ZOUTUBE_TRUST_PROXY_HOPS=0` (set to `1` behind Render / Nginx reverse proxy; `0` uses loopback `CF-Connecting-IP` for Cloudflare Tunnel)
 - `ZOUTUBE_MAX_CONCURRENT_DOWNLOADS=2`
 - `ZOUTUBE_MAX_FILESIZE_MB=250`
 - `ZOUTUBE_MAX_STORAGE_MB=1024`
 - `ZOUTUBE_MAX_DURATION_SECONDS=1800`
 - `ZOUTUBE_FILE_TTL_SECONDS=900`
+
+## Deploy on Render (Docker Web Service)
+
+1. Push your branch (`security/public-deployment` or merged `main`) to GitHub.
+2. On Render, choose **New + -> Blueprint** (uses `render.yaml`) or **New + -> Web Service** with **Runtime: Docker** (do **not** choose *Static Site*, which causes `Not Found`).
+3. Keep `gunicorn -w 1 --threads 8` (already configured in `Dockerfile`) so rate limits and download tokens share one process.
 
 ## Optional Cookies (If YouTube Requests Bot Verification)
 

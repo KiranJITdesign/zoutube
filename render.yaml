@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: zoutube
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ZOUTUBE_PUBLIC_MODE
+        value: "1"
+      - key: ZOUTUBE_TRUST_PROXY_HOPS
+        value: "1"
+      - key: ZOUTUBE_MAX_CONCURRENT_DOWNLOADS
+        value: "2"
+      - key: ZOUTUBE_MAX_FILESIZE_MB
+        value: "250"
+      - key: ZOUTUBE_MAX_STORAGE_MB
+        value: "512"
+      - key: ZOUTUBE_MAX_DURATION_SECONDS
+        value: "1800"
+      - key: ZOUTUBE_FILE_TTL_SECONDS
+        value: "900"

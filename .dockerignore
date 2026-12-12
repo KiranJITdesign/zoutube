@@ -1,0 +1,13 @@
+.git/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+downloads/
+.zoutube_state/
+cookies.txt
+*.cookies.txt
+*.backup
+.env
+.env.*
